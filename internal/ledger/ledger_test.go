@@ -1,0 +1,235 @@
+package ledger_test
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"daystack/internal/accounts"
+	"daystack/internal/ledger"
+	"daystack/internal/store"
+)
+
+func setup(t *testing.T) (*store.Store, *ledger.Service, string, string) {
+	t.Helper()
+	s, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { s.Close() })
+
+	acc := accounts.New(s.DB)
+	cash, err := acc.Create(context.Background(), accounts.Input{
+		Name: "নগদ", Type: "cash", OpeningBalance: 2000000, // ৳ 20,000
+	})
+	if err != nil {
+		t.Fatalf("create cash: %v", err)
+	}
+	bank, err := acc.Create(context.Background(), accounts.Input{
+		Name: "ব্যাংক", Type: "bank",
+	})
+	if err != nil {
+		t.Fatalf("create bank: %v", err)
+	}
+	return s, ledger.New(s.DB), cash.ID, bank.ID
+}
+
+func TestIncomeExpenseAndSummary(t *testing.T) {
+	_, svc, cash, _ := setup(t)
+	ctx := context.Background()
+
+	if _, err := svc.Create(ctx, ledger.Input{
+		Kind: "expense", Amount: 45000, Date: "2026-12-05",
+		AccountID: cash, CategoryID: "cat-exp-grocery", Note: "বাজারের মাছ",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Create(ctx, ledger.Input{
+		Kind: "income", Amount: 6500000, Date: "2026-12-01",
+		AccountID: cash, CategoryID: "cat-inc-salary",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	balances, err := svc.Balances(ctx, "2026-12-31")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := int64(2000000 - 45000 + 6500000)
+	if balances[cash] != want {
+		t.Errorf("balance = %d, want %d", balances[cash], want)
+	}
+
+	summary, err := svc.MonthlySummary(ctx, 2026, time.December)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.Income != 6500000 || summary.Expense != 45000 || summary.Savings != 6455000 {
+		t.Errorf("summary = %+v", summary)
+	}
+	if summary.SavingsRate <= 99 {
+		t.Errorf("savings rate = %f", summary.SavingsRate)
+	}
+	if summary.ExpenseByCategory["cat-exp-grocery"] != 45000 {
+		t.Errorf("category total = %d", summary.ExpenseByCategory["cat-exp-grocery"])
+	}
+}
+
+func TestTransferKeepsTotalAndReports(t *testing.T) {
+	_, svc, cash, bank := setup(t)
+	ctx := context.Background()
+
+	if _, err := svc.Create(ctx, ledger.Input{
+		Kind: "transfer", Amount: 100000, Date: "2026-12-06",
+		AccountID: bank, ToAccountID: cash, CategoryID: "cat-tr-own",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	balances, _ := svc.Balances(ctx, "2026-12-31")
+	if balances[cash] != 2100000 || balances[bank] != -100000 {
+		t.Errorf("balances = %v", balances)
+	}
+	total := balances[cash] + balances[bank]
+	if total != 2000000 {
+		t.Errorf("total = %d, want 2000000", total)
+	}
+
+	summary, _ := svc.MonthlySummary(ctx, 2026, time.December)
+	if summary.Income != 0 || summary.Expense != 0 {
+		t.Errorf("transfer leaked into summary: %+v", summary)
+	}
+}
+
+func TestTransferValidation(t *testing.T) {
+	_, svc, cash, _ := setup(t)
+	ctx := context.Background()
+
+	_, err := svc.Create(ctx, ledger.Input{
+		Kind: "transfer", Amount: 100, Date: "2026-12-06",
+		AccountID: cash, ToAccountID: cash,
+	})
+	if err == nil {
+		t.Fatal("expected same-account transfer to fail")
+	}
+}
+
+func TestLoanOutIsNotAnExpense(t *testing.T) {
+	s, svc, cash, _ := setup(t)
+	ctx := context.Background()
+
+	personID := uuid.NewString()
+	loanID := uuid.NewString()
+	now := time.Now().UTC().Format(time.RFC3339)
+	if _, err := s.DB.Exec(`INSERT INTO people (id, name, created_at) VALUES (?, 'রফিক', ?)`, personID, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB.Exec(`INSERT INTO loans (id, person_id, direction, principal, date, account_id, created_at, updated_at)
+		VALUES (?, ?, 'receivable', 500000, '2026-12-05', ?, ?, ?)`, loanID, personID, cash, now, now); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := svc.Create(ctx, ledger.Input{
+		Kind: "loan_out", Amount: 500000, Date: "2026-12-05",
+		AccountID: cash, PersonID: personID, LoanID: loanID, Note: "বন্ধুকে ধার",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	balances, _ := svc.Balances(ctx, "2026-12-31")
+	if balances[cash] != 1500000 {
+		t.Errorf("balance = %d, want 1500000", balances[cash])
+	}
+
+	summary, _ := svc.MonthlySummary(ctx, 2026, time.December)
+	if summary.Expense != 0 || summary.Income != 0 {
+		t.Errorf("loan leaked into summary: %+v", summary)
+	}
+
+	dash, err := svc.Dashboard(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dash.Receivable != 500000 || dash.ReceivablePeople != 1 {
+		t.Errorf("dashboard loans = %+v", dash)
+	}
+}
+
+func TestAdjustmentDirection(t *testing.T) {
+	_, svc, cash, _ := setup(t)
+	ctx := context.Background()
+
+	if _, err := svc.Create(ctx, ledger.Input{
+		Kind: "adjustment", Direction: "out", Amount: 30000, Date: "2026-12-07",
+		AccountID: cash, Note: "হিসাব মিলানো",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	balances, _ := svc.Balances(ctx, "2026-12-31")
+	if balances[cash] != 1970000 {
+		t.Errorf("balance = %d", balances[cash])
+	}
+
+	summary, _ := svc.MonthlySummary(ctx, 2026, time.December)
+	if summary.Expense != 0 {
+		t.Errorf("adjustment leaked into expense: %d", summary.Expense)
+	}
+}
+
+func TestSoftDeleteAndRestore(t *testing.T) {
+	_, svc, cash, _ := setup(t)
+	ctx := context.Background()
+
+	tx, err := svc.Create(ctx, ledger.Input{
+		Kind: "expense", Amount: 45000, Date: "2026-12-05",
+		AccountID: cash, CategoryID: "cat-exp-grocery",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Delete(ctx, tx.ID); err != nil {
+		t.Fatal(err)
+	}
+	balances, _ := svc.Balances(ctx, "2026-12-31")
+	if balances[cash] != 2000000 {
+		t.Errorf("after delete balance = %d", balances[cash])
+	}
+	summary, _ := svc.MonthlySummary(ctx, 2026, time.December)
+	if summary.Expense != 0 {
+		t.Errorf("deleted expense still counted: %d", summary.Expense)
+	}
+
+	trash, err := svc.List(ctx, ledger.Filter{Trash: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(trash) != 1 {
+		t.Fatalf("trash has %d rows", len(trash))
+	}
+	if err := svc.Restore(ctx, tx.ID); err != nil {
+		t.Fatal(err)
+	}
+	balances, _ = svc.Balances(ctx, "2026-12-31")
+	if balances[cash] != 1955000 {
+		t.Errorf("after restore balance = %d", balances[cash])
+	}
+}
+
+func TestFutureDatedTransactionIsExcluded(t *testing.T) {
+	_, svc, cash, _ := setup(t)
+	ctx := context.Background()
+
+	if _, err := svc.Create(ctx, ledger.Input{
+		Kind: "expense", Amount: 10000, Date: "2026-12-31",
+		AccountID: cash, CategoryID: "cat-exp-other",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	balances, _ := svc.Balances(ctx, "2026-12-10")
+	if balances[cash] != 2000000 {
+		t.Errorf("future transaction counted: %d", balances[cash])
+	}
+}

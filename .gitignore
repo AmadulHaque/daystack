@@ -1,0 +1,25 @@
+# dependencies
+node_modules/
+frontend/node_modules/
+
+# build output
+build/bin/
+frontend/dist/*
+!frontend/dist/.gitkeep
+
+# local data
+*.db
+*.db-shm
+*.db-wal
+
+# editor / OS
+.DS_Store
+.idea/
+.vscode/
+
+# tooling
+.commandcode/
+
+# wails generated bindings
+frontend/wailsjs/
+frontend/package.json.md5
