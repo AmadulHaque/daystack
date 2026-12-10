@@ -1,17 +1,18 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "daystack",
+  "name": "AmarHisab",
   "outputfilename": "AmarHisab",
   "frontend:install": "npm install --include=dev",
   "frontend:build": "npm run build",
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
   "author": {
-    "name": "daystack"
+    "name": "Amadul Haque"
   },
   "info": {
     "companyName": "daystack",
     "productName": "আমার হিসাব",
-    "productVersion": "0.1.0"
+    "productVersion": "0.1.0",
+    "copyright": "© 2026 Amadul Haque"
   }
 }

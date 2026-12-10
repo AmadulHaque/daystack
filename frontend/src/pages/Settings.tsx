@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "../lib/api";
 import type { I18n } from "../i18n";
 import type { SettingsMap } from "../lib/types";
 import { Card } from "../components/ui";
@@ -10,6 +11,14 @@ export default function Settings(props: {
 }) {
   const { t, language } = props.i18n;
   const [error, setError] = useState("");
+  const [version, setVersion] = useState("");
+
+  useEffect(() => {
+    api
+      .getVersion()
+      .then(setVersion)
+      .catch(() => setVersion(""));
+  }, []);
 
   async function update(key: string, value: string) {
     setError("");
@@ -74,7 +83,9 @@ export default function Settings(props: {
         <div className="setting-row">
           <div>
             <div className="setting-label">{t("settings.about")}</div>
-            <div className="setting-hint">{t("settings.version")}</div>
+            <div className="setting-hint">
+              {t("settings.version")} {version || "—"}
+            </div>
           </div>
         </div>
 

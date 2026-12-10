@@ -4,6 +4,7 @@ frontend/node_modules/
 
 # build output
 build/bin/
+release/
 frontend/dist/*
 !frontend/dist/.gitkeep
 

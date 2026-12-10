@@ -1,12 +1,15 @@
 WAILS ?= wails
 
-.PHONY: dev build test lint fmt
+.PHONY: dev build test lint fmt release-macos
 
 dev:
 	$(WAILS) dev
 
 build:
 	$(WAILS) build
+
+release-macos:
+	bash scripts/release-macos.sh
 
 test:
 	go test ./...

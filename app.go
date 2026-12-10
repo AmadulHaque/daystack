@@ -76,6 +76,11 @@ func (a *App) ensureDefaults(ctx context.Context) error {
 	return nil
 }
 
+// GetVersion returns the build version injected with -ldflags "-X main.version=...".
+func (a *App) GetVersion() string {
+	return version
+}
+
 func (a *App) GetAccounts(includeArchived bool) ([]accounts.Account, error) {
 	return a.accounts.List(context.Background(), includeArchived)
 }

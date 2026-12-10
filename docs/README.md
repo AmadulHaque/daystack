@@ -32,6 +32,7 @@
 | [technical/data-model.md](./technical/data-model.md) | পূর্ণ ডেটাবেস স্কিমা, টেবিল ও ফিল্ড, সম্পর্ক |
 | [technical/ledger-rules.md](./technical/ledger-rules.md) | ব্যালেন্স, রিপোর্ট, বাজেট, ধারের হিসাবের নিয়ম এবং এক্সপোর্ট স্পেসিফিকেশন |
 | [TASKS.md](./TASKS.md) | ধাপে ধাপে বাস্তবায়নের কাজ, নির্ভরতা ও গ্রহণযোগ্যতার মান |
+| [RELEASING.md](./RELEASING.md) | macOS রিলিজ: universal build, DMG, signing, notarization, CI |
 | [glossary.md](./glossary.md) | পরিভাষা (বাংলা ↔ English ↔ কোড) |
 
 ### মূল PDF

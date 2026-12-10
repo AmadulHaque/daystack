@@ -15,10 +15,14 @@
 go install github.com/wailsapp/wails/v2/cmd/wails@latest
 export PATH="$PATH:$(go env GOPATH)/bin"
 
-make dev      # ডেভেলপমেন্ট (হট রিলোড)
-make test     # Go + frontend tests
-make build    # অ্যাপ বান্ডল → build/bin/daystack.app
+make dev             # ডেভেলপমেন্ট (হট রিলোড)
+make test            # Go + frontend tests
+make build           # ডেভেলপমেন্ট বিল্ড
+make release-macos   # universal DMG → release/
 ```
+
+macOS রিলিজ (সাইনিং, নোটারাইজেশন, Gatekeeper, GitHub Actions):
+[docs/RELEASING.md](./docs/RELEASING.md)।
 
 ডেটা ফাইল: `~/Library/Application Support/AmarHisab/data/hisab.db` (macOS), `%APPDATA%\AmarHisab\data\hisab.db` (Windows)। পরীক্ষার জন্য `DAYSTACK_DATA_DIR` দিয়ে বদলানো যায়।
 

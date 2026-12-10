@@ -82,7 +82,7 @@ const bn: Dict = {
   "settings.numerals.bn": "বাংলা (১২৩)",
   "settings.numerals.latin": "ইংরেজি (123)",
   "settings.about": "অ্যাপ সম্পর্কে",
-  "settings.version": "সংস্করণ ০.১.০ (MVP)",
+  "settings.version": "সংস্করণ",
   "settings.dataNote":
     "সব ডেটা আপনার কম্পিউটারের SQLite ফাইলে থাকে। কোনো সাইন-আপ বা ইন্টারনেট লাগে না।",
 };
@@ -167,7 +167,7 @@ const en: Dict = {
   "settings.numerals.bn": "Bengali (১২৩)",
   "settings.numerals.latin": "English (123)",
   "settings.about": "About",
-  "settings.version": "Version 0.1.0 (MVP)",
+  "settings.version": "Version",
   "settings.dataNote":
     "All data lives in a SQLite file on your computer. No sign-up or internet required.",
 };

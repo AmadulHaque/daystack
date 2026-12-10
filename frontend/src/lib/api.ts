@@ -30,6 +30,7 @@ async function call<T>(method: string, ...args: unknown[]): Promise<T> {
 }
 
 export const api = {
+  getVersion: () => call<string>("GetVersion"),
   getAccountViews: (includeArchived = false) =>
     call<AccountView[]>("GetAccountViews", includeArchived),
   getAccounts: (includeArchived = false) =>
